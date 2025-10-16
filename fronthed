@@ -1,0 +1,1033 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Gleba Klicker Ultimate</title>
+<style>
+  /* ============ STYL (jasny motyw) ============ */
+  :root{
+    --bg:#f0f8ff; --panel:#ffffff; --accent:#1e90ff; --muted:#666;
+    --success:#2ecc71; --danger:#e74c3c; --admin:#ff8c00;
+  }
+  *{box-sizing:border-box}
+  body{font-family:Inter,Segoe UI,Arial; margin:0; background:var(--bg); color:#222;}
+  header{background:linear-gradient(90deg,#87cefa,#b3e5ff); padding:14px; text-align:center; font-size:22px; font-weight:700;}
+  main{max-width:1100px; margin:18px auto; padding:12px;}
+  .row{display:flex; gap:12px; align-items:flex-start;}
+  .col{flex:1;}
+  .card{background:var(--panel); border:1px solid #e0e6ef; padding:12px; border-radius:10px; box-shadow:0 2px 6px rgba(30,144,255,0.03);}
+  button{cursor:pointer; border:0; border-radius:8px; padding:8px 12px; background:var(--accent); color:#fff;}
+  .muted{color:var(--muted); font-size:13px;}
+  input, select, textarea{padding:8px;border:1px solid #dbe9ff;border-radius:6px; width:100%;}
+  .hidden{display:none;}
+  .center{display:flex; align-items:center; justify-content:center;}
+  .click-btn{font-size:18px; padding:16px 22px; background:#00bfff; border-radius:12px;}
+  .admin-btn{background:var(--admin);}
+  .danger{background:var(--danger);}
+  .success{background:var(--success);}
+  .small{padding:6px 8px; font-size:13px; border-radius:6px;}
+  #leaderboard{max-height:320px; overflow:auto; margin-top:8px; padding:6px;}
+  .leader-row{display:flex; justify-content:space-between; padding:6px; border-bottom:1px dashed #eef6ff;}
+  .shop-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:8px;}
+  .shop-item{border:1px solid #e6f3ff; padding:8px; border-radius:8px; background:linear-gradient(180deg,#ffffff,#f8feff);}
+  .pet-row{display:flex; gap:8px; align-items:center; justify-content:space-between; padding:6px;}
+  .tiny{font-size:12px; color:var(--muted);}
+  .confirm-box{background:#fff7ed; border:1px solid #ffe7c7; padding:8px; border-radius:6px;}
+</style>
+</head>
+<body>
+<header>Gleba Klicker Ultimate</header>
+<main>
+
+  <!-- ========== EKRAN LOGOWANIA / START ========= -->
+  <section id="startScreen" class="card">
+    <h2>Witaj w Gleba Klicker</h2>
+    <div style="display:flex; gap:8px; max-width:620px;">
+      <input id="inputNick" placeholder="Nick (np. Artur123)"/>
+      <input id="inputPass" type="password" placeholder="Hasło"/>
+      <button id="btnLogin">Zaloguj</button>
+      <button id="btnCreate">Stwórz konto</button>
+    </div>
+    <div style="margin-top:8px;">
+      <label><input type="checkbox" id="rememberMe"/> Zapamiętać mnie na tym urządzeniu</label>
+      <div class="muted" style="margin-top:6px;">
+        Gra działa offline; gdy masz internet, wyniki i kody synchronizują się z serwerem (jeśli skonfigurujesz API).
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== GRA ========= -->
+  <section id="gameScreen" class="card hidden" style="margin-top:12px;">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <div>
+        <h3>Gracz: <span id="hudNick"></span> <small class="tiny">(<span id="hudCountry">PL</span>)</small></h3>
+        <div class="muted">Punkty: <strong id="hudPoints">0</strong> • Kliknięcia: <strong id="hudClicks">0</strong> • Prestiż: <strong id="hudPrestige">0</strong></div>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <button id="btnAdminToggle" class="admin-btn small">Panel Admina</button>
+        <button id="btnLogout" class="small" style="background:#999">Wyloguj</button>
+      </div>
+    </div>
+
+    <hr style="margin:10px 0"/>
+
+    <div class="row">
+      <div class="col card">
+        <div class="center" style="flex-direction:column; gap:10px;">
+          <button id="btnClick" class="click-btn">Kliknij glebe!</button>
+          <div class="muted">Każde kliknięcie daje <span id="clickValue">1</span> punkt(ów).</div>
+          <div style="margin-top:8px; display:flex; gap:8px;">
+            <button id="btnUpgradeClick" class="small">Ulepsz klik (+1) - koszt <span id="costUpgradeClick">20</span></button>
+            <button id="btnUpgradeAuto" class="small">Auto-click +1/s - koszt <span id="costUpgradeAuto">100</span></button>
+          </div>
+          <div style="margin-top:8px;">
+            <button id="btnPrestige" class="small danger">Zdobyj Prestiż (wydaj 10000 klików)</button>
+            <div class="tiny muted">Po prestiżu wszystko się resetuje poza punktami prestiżu i itemami czasowymi, pety w sklepie będą tańsze o połowę.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col card">
+        <h4>Sklep</h4>
+        <div id="shopGrid" class="shop-grid"></div>
+      </div>
+
+      <div class="col card">
+        <h4>Pety (posiadane)</h4>
+        <div id="ownedPets"></div>
+
+        <h4 style="margin-top:12px;">Kody promocyjne</h4>
+        <div style="display:flex; gap:8px;">
+          <input id="promoInput" placeholder="Wpisz kod"/>
+          <button id="btnRedeem" class="small">Aktywuj</button>
+        </div>
+        <div id="promoMsg" class="tiny muted" style="margin-top:6px;"></div>
+
+        <h4 style="margin-top:12px;">Ranking</h4>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <select id="rankMode">
+            <option value="world">Na świecie</option>
+            <option value="country">W kraju</option>
+            <option value="active">Aktywni teraz</option>
+          </select>
+          <button id="btnRefreshLB" class="small">Odśwież</button>
+        </div>
+        <div id="leaderboard" ></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== PANEL ADMINA ========= -->
+  <section id="adminScreen" class="card hidden" style="margin-top:12px;">
+    <h3>Panel Admina</h3>
+    <div>
+      <label>Hasło admina: <input id="adminPassword" type="password" placeholder="Hasło admina"/></label>
+      <button id="adminLoginBtn" class="admin-btn small">Zaloguj jako admin</button>
+      <span id="adminLoginMsg" class="muted"></span>
+    </div>
+
+    <div id="adminControls" class="hidden" style="margin-top:10px;">
+      <div style="display:flex; gap:12px; flex-wrap:wrap;">
+        <div class="card" style="min-width:320px;">
+          <h4>Dodaj Item (sklep)</h4>
+          <input id="newItemName" placeholder="Nazwa itemu"/>
+          <input id="newItemCost" type="number" placeholder="Koszt (punkty)" value="100"/>
+          <input id="newItemClickBonus" type="number" placeholder="Bonus klików (absolutny)"/>
+          <input id="newItemDuration" placeholder="Czas DD:HH:MM:SS lub '0' albo 'zawsze'"/>
+          <input id="newItemImage" placeholder="URL grafiki (opcjonalne)"/>
+          <select id="newItemType"><option value="item">Item</option><option value="pet">Pet</option></select>
+          <div style="display:flex; gap:8px; margin-top:8px;">
+            <button id="createItemBtn" class="small admin-btn">Dodaj item</button>
+            <button id="refreshShopBtn" class="small">Odśwież sklep</button>
+          </div>
+        </div>
+
+        <div class="card" style="min-width:320px;">
+          <h4>Kody promocyjne (globalne, jednorazowe na gracza)</h4>
+          <input id="newPromoCode" placeholder="Kod (np. BOOST50)"/>
+          <input id="newPromoValue" type="number" placeholder="Ile klików da kod?" value="50"/>
+          <button id="createPromoBtn" class="small">Dodaj kod</button>
+          <div id="promoList" style="margin-top:8px;"></div>
+        </div>
+
+        <div class="card" style="min-width:320px;">
+          <h4>Banowanie</h4>
+          <input id="banSearch" placeholder="Wyszukaj nick lub fragment"/>
+          <div id="banResults" style="margin-top:8px;"></div>
+          <div style="margin-top:8px;">
+            <h5>Ręczne banowanie</h5>
+            <input id="banTarget" placeholder="Nick do zbanowania"/>
+            <input id="banTimeInput" placeholder="Czas DD:HH:MM:SS"/>
+            <label><input type="checkbox" id="banPermanent"/> Permanentny</label>
+            <button id="banConfirmBtn" class="small danger">Potwierdź ban</button>
+            <div id="banHistory" style="margin-top:8px;"></div>
+          </div>
+        </div>
+
+        <div class="card" style="flex:1;">
+          <h4>Operacje admina</h4>
+          <button id="dumpDataBtn" class="small">Eksportuj localStorage (kopia)</button>
+          <button id="importDataBtn" class="small">Importuj dane (wklej JSON)</button>
+          <button id="clearAllBtn" class="small danger">Wyczyść wszystko (localStorage)</button>
+          <div style="margin-top:8px;" class="tiny muted">Uwaga: operacje admina wpływają na wszystkich graczy (na serwerze gdy jest połączenie).</div>
+        </div>
+      </div>
+    </div>
+    <div style="margin-top:12px;">
+      <button id="closeAdminBtn" class="small">Zamknij Panel Admina</button>
+    </div>
+  </section>
+
+</main>
+
+<script>
+/* =========================
+   Gleba Klicker Ultimate
+   Single-file implementation (frontend-first)
+   - offline-first (localStorage)
+   - optional online sync via API_URL below (set to your server)
+   - admin password: "Artur to sigmakoks"
+   ========================= */
+
+console.log("Gleba Klicker loaded");
+
+/* -----------------------
+   KONFIGURACJA
+   Jeżeli masz backend, ustaw tu URL (np. https://twoj-api.com)
+   Jeśli nie - zostanie tryb offline.
+   ----------------------- */
+const API_URL = null; // <--- jeśli masz serwer, wpisz adres jako string, np. "https://localhost:3000"
+
+/* -----------------------
+   STAN GRY I DANE
+   Stored in localStorage under keys:
+   - accounts (object)
+   - shopItems (array)
+   - promoCodes (array)
+   - bans (array)
+   - leaderboardPending (array) // do wysłania, jeśli online
+   ----------------------- */
+const LS = {
+  ACCOUNTS: 'gleba_accounts_v1',
+  SHOP: 'gleba_shop_v1',
+  PROMOS: 'gleba_promos_v1',
+  BANS: 'gleba_bans_v1',
+  PENDING: 'gleba_pending_v1',
+  CURRENT: 'gleba_current_v1'
+};
+
+/* -----------------------
+   HELPERS
+   ----------------------- */
+function loadJSON(key, fallback){ try{ const v = localStorage.getItem(key); return v? JSON.parse(v): fallback; }catch(e){ return fallback; } }
+function saveJSON(key, val){ localStorage.setItem(key, JSON.stringify(val)); }
+function nowSecs(){ return Math.floor(Date.now()/1000); }
+function parseDDHHMMSS(str){
+  // Accepts "DD:HH:MM:SS" or "HH:MM:SS" or "MM:SS"
+  if(!str) return 0;
+  str = str.trim();
+  if(str.toLowerCase() === 'zawsze' || str === '0') return 0;
+  const parts = str.split(':').map(p=>parseInt(p||0,10)).reverse();
+  let s=0;
+  if(parts[0]) s += parts[0]; // sec
+  if(parts[1]) s += parts[1]*60; // min
+  if(parts[2]) s += parts[2]*3600; // hour
+  if(parts[3]) s += parts[3]*86400; // days
+  return s*1000;
+}
+function formatRemaining(ms){
+  if(ms<=0) return "0s";
+  let s=Math.floor(ms/1000);
+  const d=Math.floor(s/86400); s%=86400;
+  const h=Math.floor(s/3600); s%=3600;
+  const m=Math.floor(s/60); s%=60;
+  const parts=[];
+  if(d)parts.push(d+'d'); if(h)parts.push(h+'h'); if(m)parts.push(m+'m'); if(s)parts.push(s+'s');
+  return parts.join(' ');
+}
+function uid(){ return 'id_'+Math.random().toString(36).slice(2,9); }
+
+/* -----------------------
+   DANE INICJALNE: jeśli nie ma sklepu, stwórz przykładowe itemy
+   ----------------------- */
+if(!localStorage.getItem(LS.SHOP)){
+  const defaultShop = [
+    { id: uid(), name:'Łopata drewniana', type:'item', cost:20, clickBonus:1, durationMs:0, img:'', active:true, originalCost:20 },
+    { id: uid(), name:'Automat gleby', type:'item', cost:100, clickBonus:0, autoBonus:1, durationMs:0, img:'', active:true, originalCost:100 },
+    { id: uid(), name:'Piesek kopacz', type:'pet', cost:500, clickBonus:5, durationMs:86400000, img:'', active:true, originalCost:500 }
+  ];
+  saveJSON(LS.SHOP, defaultShop);
+}
+if(!localStorage.getItem(LS.PROMOS)){
+  // example promo codes - admin can add real ones
+  const p = [
+    { code:'WELCOME100', clicks:100, id:uid(), active:true },
+    { code:'GLEBA50', clicks:50, id:uid(), active:true }
+  ];
+  saveJSON(LS.PROMOS, p);
+}
+if(!localStorage.getItem(LS.BANS)) saveJSON(LS.BANS, []);
+
+/* -----------------------
+   UTILITY: accounts / current user
+   ----------------------- */
+let ACCOUNTS = loadJSON(LS.ACCOUNTS, {}); // {nick: {password, clicks, prestige, points, pets:[], items:[], usedPromos:[], country: 'PL'}}
+let SHOP = loadJSON(LS.SHOP, []);
+let PROMOS = loadJSON(LS.PROMOS, []);
+let BANS = loadJSON(LS.BANS, []);
+let PENDING = loadJSON(LS.PENDING, []); // pending submissions to server
+
+let current = loadJSON(LS.CURRENT, null); // {nick, remember}
+let onlineMode = !!API_URL;
+
+/* -----------------------
+   ELEMENTY DOM
+   ----------------------- */
+const startScreen = document.getElementById('startScreen');
+const gameScreen = document.getElementById('gameScreen');
+const adminScreen = document.getElementById('adminScreen');
+
+const inputNick = document.getElementById('inputNick');
+const inputPass = document.getElementById('inputPass');
+const btnLogin = document.getElementById('btnLogin');
+const btnCreate = document.getElementById('btnCreate');
+const rememberMe = document.getElementById('rememberMe');
+
+const hudNick = document.getElementById('hudNick');
+const hudPoints = document.getElementById('hudPoints');
+const hudClicks = document.getElementById('hudClicks');
+const hudPrestige = document.getElementById('hudPrestige');
+const hudCountry = document.getElementById('hudCountry');
+const btnLogout = document.getElementById('btnLogout');
+
+const btnClick = document.getElementById('btnClick');
+const clickValueSpan = document.getElementById('clickValue');
+const btnUpgradeClick = document.getElementById('btnUpgradeClick');
+const btnUpgradeAuto = document.getElementById('btnUpgradeAuto');
+const btnPrestige = document.getElementById('btnPrestige');
+
+const shopGrid = document.getElementById('shopGrid');
+const ownedPetsDiv = document.getElementById('ownedPets');
+const promoInput = document.getElementById('promoInput');
+const btnRedeem = document.getElementById('btnRedeem');
+const promoMsg = document.getElementById('promoMsg');
+
+const leaderboardDiv = document.getElementById('leaderboard');
+const rankModeSelect = document.getElementById('rankMode');
+const btnRefreshLB = document.getElementById('btnRefreshLB');
+
+const btnAdminToggle = document.getElementById('btnAdminToggle');
+const adminPassword = document.getElementById('adminPassword');
+const adminLoginBtn = document.getElementById('adminLoginBtn');
+const adminControls = document.getElementById('adminControls');
+const adminLoginMsg = document.getElementById('adminLoginMsg');
+const adminScreenDiv = document.getElementById('adminScreen');
+const closeAdminBtn = document.getElementById('closeAdminBtn');
+
+const newItemName = document.getElementById('newItemName');
+const newItemCost = document.getElementById('newItemCost');
+const newItemClickBonus = document.getElementById('newItemClickBonus');
+const newItemDuration = document.getElementById('newItemDuration');
+const newItemImage = document.getElementById('newItemImage');
+const newItemType = document.getElementById('newItemType');
+const createItemBtn = document.getElementById('createItemBtn');
+const refreshShopBtn = document.getElementById('refreshShopBtn');
+
+const newPromoCode = document.getElementById('newPromoCode');
+const newPromoValue = document.getElementById('newPromoValue');
+const createPromoBtn = document.getElementById('createPromoBtn');
+const promoListDiv = document.getElementById('promoList');
+
+const banSearch = document.getElementById('banSearch');
+const banResults = document.getElementById('banResults');
+const banTarget = document.getElementById('banTarget');
+const banTimeInput = document.getElementById('banTimeInput');
+const banPermanent = document.getElementById('banPermanent');
+const banConfirmBtn = document.getElementById('banConfirmBtn');
+const banHistoryDiv = document.getElementById('banHistory');
+
+const dumpDataBtn = document.getElementById('dumpDataBtn');
+const importDataBtn = document.getElementById('importDataBtn');
+const clearAllBtn = document.getElementById('clearAllBtn');
+
+const createItemAdminBtn = document.getElementById('createItemBtn');
+const refreshShopAdminBtn = document.getElementById('refreshShopBtn');
+
+/* -----------------------
+   ZMIENNE STANOWE aktualne konto
+   ----------------------- */
+let state = {
+  nick: null,
+  remember:false,
+  clicks:0,
+  points:0,
+  clickPower:1,
+  autoClick:0,
+  prestige:0,
+  pets:[], // {id,name,bonus,purchaseTime,expiresAt,activeBonus}
+  itemsOwned:[], // similar
+  usedPromos:[], // codes used
+  country: 'PL',
+  lastActive: nowSecs()
+};
+
+/* -----------------------
+   POMOCNICZE: transfer server <-> client (jeśli API_URL)
+   Implementacja: jeśli API_URL jest null -> offline mode
+   ----------------------- */
+async function apiFetch(path, opts){
+  if(!API_URL) throw new Error('No API_URL configured');
+  const url = (API_URL + path);
+  const r = await fetch(url, opts);
+  if(!r.ok) throw new Error('API error');
+  return await r.json();
+}
+
+/* -----------------------
+   ACCOUNT MANAGEMENT (local)
+   ----------------------- */
+function saveAccounts(){ saveJSON(LS.ACCOUNTS, ACCOUNTS); }
+function saveShop(){ saveJSON(LS.SHOP, SHOP); }
+function savePromos(){ saveJSON(LS.PROMOS, PROMOS); }
+function saveBans(){ saveJSON(LS.BANS, BANS); }
+
+function createAccount(nick, pass){
+  if(!nick || !pass) { alert('Wypełnij nick i hasło'); return false; }
+  if(ACCOUNTS[nick]) { alert('Ten nick już istnieje'); return false; }
+  ACCOUNTS[nick] = {
+    password: pass,
+    clicks:0,
+    points:0,
+    clickPower:1,
+    autoClick:0,
+    prestige:0,
+    pets:[],
+    items:[],
+    usedPromos:[],
+    country: navigator.language.slice(-2).toUpperCase() || 'PL',
+    lastActive: nowSecs()
+  };
+  saveAccounts();
+  return true;
+}
+function loginAccount(nick, pass, remember=false){
+  const a = ACCOUNTS[nick];
+  if(!a || a.password !== pass) { alert('Nieprawidłowy nick lub hasło'); return false; }
+  state.nick = nick;
+  state.clicks = a.clicks;
+  state.points = a.points;
+  state.clickPower = a.clickPower;
+  state.autoClick = a.autoClick;
+  state.prestige = a.prestige;
+  state.pets = a.pets || [];
+  state.itemsOwned = a.items || [];
+  state.usedPromos = a.usedPromos || [];
+  state.country = a.country || 'PL';
+  state.remember = remember;
+  state.lastActive = nowSecs();
+  current = { nick: state.nick, remember: remember };
+  if(remember) saveJSON(LS.CURRENT, current);
+  else localStorage.removeItem(LS.CURRENT);
+  // update account lastActive
+  ACCOUNTS[nick].lastActive = nowSecs();
+  saveAccounts();
+  return true;
+}
+function persistStateToAccount(){
+  if(!state.nick) return;
+  const a = ACCOUNTS[state.nick];
+  a.clicks = state.clicks;
+  a.points = state.points;
+  a.clickPower = state.clickPower;
+  a.autoClick = state.autoClick;
+  a.prestige = state.prestige;
+  a.pets = state.pets;
+  a.items = state.itemsOwned;
+  a.usedPromos = state.usedPromos;
+  a.country = state.country;
+  a.lastActive = nowSecs();
+  saveAccounts();
+}
+
+/* -----------------------
+   UI RENDER / GAME LOGIC
+   ----------------------- */
+
+function showStart(){ startScreen.classList.remove('hidden'); gameScreen.classList.add('hidden'); adminScreen.classList.add('hidden'); }
+function showGame(){ startScreen.classList.add('hidden'); gameScreen.classList.remove('hidden'); adminScreen.classList.add('hidden'); }
+function showAdmin(){ adminScreen.classList.remove('hidden'); adminControls.classList.add('hidden'); adminLoginMsg.textContent=''; }
+
+function renderHUD(){
+  hudNick.textContent = state.nick || '';
+  hudPoints.textContent = state.points;
+  hudClicks.textContent = state.clicks;
+  hudPrestige.textContent = state.prestige;
+  clickValueSpan.textContent = state.clickPower;
+  hudCountry.textContent = state.country || 'PL';
+}
+
+function renderShop(){
+  SHOP = loadJSON(LS.SHOP, SHOP);
+  shopGrid.innerHTML = '';
+  SHOP.filter(i=>i.active !== false).forEach(item=>{
+    // price adjustment for pets after prestige: half price if any prestige gained
+    let price = item.cost;
+    if(item.type === 'pet' && state.prestige>0){
+      price = Math.max(1, Math.floor((item.originalCost||item.cost)/2));
+    }
+    const div = document.createElement('div');
+    div.className = 'shop-item';
+    div.innerHTML = `
+      <div style="display:flex; gap:8px;">
+        ${item.img? `<img src="${item.img}" style="width:60px;height:60px;border-radius:6px;object-fit:cover">` : '<div style="width:60px;height:60px;background:#eef;border-radius:6px;display:flex;align-items:center;justify-content:center">?</div>'}
+        <div style="flex:1;">
+          <strong>${item.name}</strong>
+          <div class="tiny">${item.type} • koszt: ${price} pkt</div>
+          <div class="tiny">Bonus klików: ${item.clickBonus||0} • Auto: ${item.autoBonus||0}</div>
+          <div class="tiny">Czas: ${item.durationMs? formatRemaining(item.durationMs) : 'zawsze'}</div>
+        </div>
+      </div>
+      <div style="margin-top:8px;display:flex;gap:8px;">
+        <button class="small" onclick="buyItem('${item.id}')">Kup</button>
+        <button class="small" onclick="inspectItem('${item.id}')">Info</button>
+      </div>
+    `;
+    shopGrid.appendChild(div);
+  });
+  renderPromoList();
+}
+
+function renderOwnedPets(){
+  const c = document.getElementById('ownedPets');
+  c.innerHTML = '';
+  if(!state.pets || state.pets.length===0){ c.innerHTML = '<div class="tiny muted">Brak petów</div>'; return; }
+  state.pets.forEach((p, idx)=>{
+    const div = document.createElement('div');
+    div.className = 'pet-row';
+    div.innerHTML = `<div><strong>${p.name}</strong> <div class="tiny">Bonus: +${p.bonus} klik</div></div>
+      <div class="tiny">${p.expiresAt ? formatRemaining(p.expiresAt - Date.now()) : 'permanent'}</div>`;
+    c.appendChild(div);
+  });
+}
+
+function renderPromoList(){
+  PROMOS = loadJSON(LS.PROMOS, PROMOS);
+  promoListDiv.innerHTML = PROMOS.map(pc=>`<div style="display:flex;justify-content:space-between;padding:4px;border-bottom:1px dashed #eef">${pc.code} <span class="tiny">${pc.clicks} pkt</span></div>`).join('');
+  // promo admin list displayed in admin panel
+  document.getElementById('promoList').innerHTML = PROMOS.map(pc=>`<div style="display:flex;justify-content:space-between;padding:4px;border-bottom:1px dashed #eef">${pc.code} (${pc.clicks}) <button onclick="adminRemovePromo('${pc.id}')" class="small">Usuń</button></div>`).join('');
+}
+
+function renderLeaderboard(rows){
+  leaderboardDiv.innerHTML = '';
+  if(!rows || rows.length===0){ leaderboardDiv.innerHTML='<div class="tiny muted">Brak wyników</div>'; return; }
+  rows.forEach((r, i)=>{
+    const el = document.createElement('div');
+    el.className='leader-row';
+    el.innerHTML = `<div>${i+1}. <strong>${r.player}</strong> <span class="tiny">(${r.country||'--'})</span></div><div>Prestige: ${r.prestige||0} • ${Math.floor(r.score||0)} pkt</div>`;
+    leaderboardDiv.appendChild(el);
+  });
+}
+
+/* -----------------------
+   GAME MECHANICS
+   ----------------------- */
+
+let autoTickTimer = null;
+function startAutoClick(){
+  if(autoTickTimer) clearInterval(autoTickTimer);
+  autoTickTimer = setInterval(()=>{
+    state.clicks += state.autoClick;
+    state.points += state.autoClick;
+    state.lastActive = nowSecs();
+    renderHUD();
+    persistStateToAccount();
+  },1000);
+}
+
+function buyItem(itemId){
+  const item = SHOP.find(s=>s.id===itemId);
+  if(!item) return alert('Brak itemu');
+  // determine price (pets half price after prestige)
+  let price = item.cost;
+  if(item.type === 'pet' && state.prestige>0) price = Math.max(1, Math.floor((item.originalCost||item.cost)/2));
+  if(state.points < price) return alert('Brak punktów');
+  // deduct
+  state.points -= price;
+  state.clicks += 0; // buying doesn't add clicks except bonuses
+  // apply bonuses permanently for item if durationMs==0 (permanent) OR temporarily if durationMs>0
+  const now = Date.now();
+  const owned = {
+    ownedId: uid(),
+    baseId: item.id,
+    name: item.name,
+    clickBonus: item.clickBonus||0,
+    autoBonus: item.autoBonus||0,
+    purchaseTime: now,
+    durationMs: item.durationMs||0,
+    expiresAt: item.durationMs? now + item.durationMs : null,
+    activeBonus: true,
+    type: item.type
+  };
+  // add to owned list
+  state.itemsOwned = state.itemsOwned || [];
+  state.itemsOwned.push(owned);
+  // apply immediate bonuses
+  state.clickPower += owned.clickBonus;
+  state.autoClick += owned.autoBonus;
+  state.lastActive = nowSecs();
+  persistStateToAccount();
+  renderHUD();
+  renderOwnedPets();
+  renderShop();
+
+  // if timed, set timeout to remove bonuses when expires
+  if(owned.durationMs && owned.durationMs>0){
+    setTimeout(()=>{
+      // find it again
+      const idx = state.itemsOwned.findIndex(o=>o.ownedId===owned.ownedId);
+      if(idx>=0){
+        const it = state.itemsOwned[idx];
+        if(it.activeBonus){
+          it.activeBonus = false;
+          state.clickPower -= it.clickBonus;
+          state.autoClick -= it.autoBonus;
+          persistStateToAccount();
+          renderHUD();
+          renderOwnedPets();
+        }
+      }
+    }, owned.durationMs);
+  }
+
+  // if bought pet -> add to pets if type pet
+  if(item.type === 'pet'){
+    const pet = { id: uid(), name: item.name, bonus: item.clickBonus||0, purchaseTime: now, expiresAt: item.durationMs? now + item.durationMs : null, activeBonus: true};
+    state.pets.push(pet);
+    persistStateToAccount();
+    renderOwnedPets();
+  }
+
+  // queue leaderboard update for when online
+  queueScoreSubmission();
+}
+
+/* Upgrade buttons */
+document.getElementById('btnUpgradeClick').addEventListener('click', ()=>{
+  if(state.points >= 20){ state.points -=20; state.clickPower +=1; persistStateToAccount(); renderHUD(); }
+  else alert('Potrzebujesz 20 punktów');
+});
+document.getElementById('btnUpgradeAuto').addEventListener('click', ()=>{
+  if(state.points >= 100){ state.points -=100; state.autoClick +=1; persistStateToAccount(); renderHUD(); startAutoClick(); }
+  else alert('Potrzebujesz 100 punktów');
+});
+
+/* Click button */
+btnClick.addEventListener('click', ()=>{
+  state.clicks += state.clickPower;
+  state.points += state.clickPower;
+  state.lastActive = nowSecs();
+  renderHUD();
+  persistStateToAccount();
+});
+
+/* Prestige logic - spend 10000 clicks to gain +1 prestige */
+btnPrestige.addEventListener('click', ()=>{
+  if(!confirm('Czy na pewno chcesz zdobyć prestiż? Spowoduje to reset postępu (poza punktami prestiżu i itemami czasowymi).')) return;
+  if(state.clicks < 10000) return alert('Musisz wydać 10 000 klików aby zdobyć prestiż');
+  // spend
+  state.clicks -= 10000;
+  // increase prestige
+  state.prestige += 1;
+  // reset everything except prestiege and time-limited items (we remove permanent items/pets)
+  state.points = 0;
+  state.clickPower = 1;
+  state.autoClick = 0;
+  // remove non-time-limited items and permanent items/pets
+  state.itemsOwned = (state.itemsOwned||[]).filter(it=> it.durationMs && it.durationMs>0 && it.activeBonus );
+  // pets remain? The spec: after prestige, pety in shop are half price; time-limited items remain.
+  // We will keep pets that are time-limited and active; permanent pets/items are removed.
+  state.pets = (state.pets||[]).filter(p => p.expiresAt && p.expiresAt > Date.now());
+  // apply: recalc clickPower and autoClick from remaining
+  state.clickPower = 1;
+  state.autoClick = 0;
+  (state.itemsOwned||[]).forEach(it=>{ if(it.activeBonus){ state.clickPower += (it.clickBonus||0); state.autoClick += (it.autoBonus||0); }});
+  (state.pets||[]).forEach(p=>{ if(p.activeBonus) state.clickPower += (p.bonus||0); });
+  persistStateToAccount();
+  renderHUD();
+  renderShop();
+  renderOwnedPets();
+  queueScoreSubmission();
+  alert('Zdobyłeś prestiż! Pety w sklepie są teraz tańsze o połowę.');
+});
+
+/* -----------------------
+   PROMO CODES
+   - codes are global (require server to be truly global)
+   - offline: codes defined via admin in this client instance
+   - each code is single-use per player (state.usedPromos)
+   ----------------------- */
+btnRedeem.addEventListener('click', ()=>{
+  const code = promoInput.value.trim();
+  if(!code) return;
+  // check used
+  if(state.usedPromos && state.usedPromos.includes(code)) { promoMsg.textContent = "Kod już użyty przez Ciebie."; return; }
+  PROMOS = loadJSON(LS.PROMOS, PROMOS);
+  const match = PROMOS.find(p=> p.code.toLowerCase() === code.toLowerCase() && p.active !== false);
+  if(!match){
+    promoMsg.textContent = "Nieprawidłowy kod.";
+    return;
+  }
+  // apply
+  state.points += (match.clicks||0);
+  state.usedPromos = state.usedPromos || [];
+  state.usedPromos.push(match.code);
+  persistStateToAccount();
+  promoMsg.textContent = `Kod aktywowany: +${match.clicks} pkt`;
+  // If online and API provided, post redemption for global
+  if(API_URL){
+    // send redemption to server (not implemented server-side here)
+    fetch(API_URL + '/redeem-code', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ player: state.nick, code: match.code }) }).then(()=>{/*ignore*/}).catch(()=>{/*ignore*/});
+  }
+});
+
+/* Admin: add promo */
+createPromoBtn?.addEventListener('click', ()=>{
+  const code = newPromoCode.value.trim();
+  const val = parseInt(newPromoValue.value||0,10);
+  if(!code || !val) return alert('Wpisz kod i wartość');
+  PROMOS = PROMOS || [];
+  PROMOS.push({ id: uid(), code: code, clicks: val, active:true });
+  savePromos();
+  renderPromoList();
+  alert('Kod dodany!');
+});
+
+/* Admin remove promo (local) */
+window.adminRemovePromo = function(id){
+  PROMOS = PROMOS.filter(p=>p.id !== id);
+  savePromos();
+  renderPromoList();
+}
+
+/* -----------------------
+   SHOP / ADMIN create item
+   ----------------------- */
+createItemAdminBtn.addEventListener('click', ()=>{
+  // admin must be logged in
+  if(!adminControls.classList.contains('hidden') && adminPassword.value === 'Artur to sigmakoks'){
+    const name = newItemName.value.trim();
+    const cost = parseInt(newItemCost.value||0,10);
+    const clickB = parseInt(newItemClickBonus.value||0,10);
+    const dur = newItemDuration.value.trim();
+    const img = newItemImage.value.trim();
+    const type = newItemType.value;
+    if(!name) return alert('Nazwij item');
+    const durationMs = parseDDHHMMSS(dur);
+    const item = { id: uid(), name, type, cost, originalCost: cost, clickBonus: clickB, autoBonus:0, durationMs: durationMs, img: img, active:true };
+    SHOP.push(item);
+    saveShop();
+    renderShop();
+    alert('Item dodany');
+  } else {
+    alert('Musisz być zalogowany jako admin');
+  }
+});
+refreshShopAdminBtn.addEventListener('click', renderShop);
+
+window.inspectItem = function(id){
+  const item = SHOP.find(s=>s.id===id);
+  if(!item) return alert('Brak');
+  alert(`Item: ${item.name}\nKoszt: ${item.cost}\nBonus klików: ${item.clickBonus||0}\nCzas: ${item.durationMs? formatRemaining(item.durationMs) : 'zawsze'}`);
+}
+
+/* -----------------------
+   BAN system (admin)
+   - ban structure: {name, bannedAt, banUntil (timestamp ms|null), permanent:bool}
+   ----------------------- */
+banConfirmBtn.addEventListener('click', ()=>{
+  if(adminPassword.value !== 'Artur to sigmakoks') return alert('Brak uprawnień admina');
+  const name = banTarget.value.trim();
+  if(!name) return alert('Wpisz nick');
+  const permanent = banPermanent.checked;
+  let banUntil = null;
+  if(!permanent){
+    const ms = parseDDHHMMSS(banTimeInput.value.trim());
+    if(ms<=0) return alert('Podaj czas DD:HH:MM:SS');
+    banUntil = Date.now() + ms;
+  }
+  // save ban
+  BANS.push({ name, bannedAt: Date.now(), banUntil: banUntil, permanent: permanent });
+  saveBans();
+  renderBanHistory();
+  alert('Gracz zbanowany');
+});
+
+/* Render ban history */
+function renderBanHistory(){
+  BANS = loadJSON(LS.BANS, BANS);
+  banHistoryDiv.innerHTML = BANS.map((b,i) => {
+    const until = b.permanent ? 'permanent' : new Date(b.banUntil).toLocaleString();
+    return `<div style="padding:6px;border-bottom:1px dashed #eef">${b.name} - od: ${new Date(b.bannedAt).toLocaleString()} - do: ${until} <button onclick="unbanIndex(${i})" class="small">Odbanuj</button></div>`;
+  }).join('');
+}
+window.unbanIndex = function(i){
+  if(!confirm('Odbanować?')) return;
+  BANS.splice(i,1);
+  saveBans();
+  renderBanHistory();
+}
+
+/* Ban search for admin */
+banSearch.addEventListener('input', ()=>{
+  const q = banSearch.value.trim().toLowerCase();
+  const matches = Object.keys(ACCOUNTS || {}).filter(n => n.toLowerCase().includes(q)).slice(0,50);
+  banResults.innerHTML = matches.map(n => `<div style="padding:4px">${n} <button class="small" onclick="setBanTarget('${n}')">Wybierz</button></div>`).join('');
+});
+window.setBanTarget = function(n){ banTarget.value = n; }
+
+/* -----------------------
+   ADMIN AUTH
+   ----------------------- */
+adminLoginBtn.addEventListener('click', ()=>{
+  if(adminPassword.value === 'Artur to sigmakoks'){
+    adminControls.classList.remove('hidden');
+    adminLoginMsg.textContent = 'Zalogowano jako admin';
+  } else {
+    adminLoginMsg.textContent = 'Błędne hasło';
+  }
+});
+
+/* Close admin */
+closeAdminBtn.addEventListener('click', ()=>{
+  adminControls.classList.add('hidden');
+  adminScreen.classList.add('hidden');
+});
+
+/* Admin toggle from game */
+btnAdminToggle.addEventListener('click', ()=>{
+  adminScreen.classList.toggle('hidden');
+  adminScreen.scrollIntoView({behavior:'smooth'});
+});
+
+/* -----------------------
+   LOCAL DATA EXPORT / IMPORT
+   ----------------------- */
+dumpDataBtn.addEventListener('click', ()=>{
+  const snap = {
+    accounts: ACCOUNTS,
+    shop: SHOP,
+    promos: PROMOS,
+    bans: BANS
+  };
+  const txt = JSON.stringify(snap, null, 2);
+  prompt('Skopiuj dane (kopia):', txt);
+});
+importDataBtn.addEventListener('click', ()=>{
+  const raw = prompt('Wklej JSON z kopią (upewnij się co importujesz):');
+  if(!raw) return;
+  try{
+    const obj = JSON.parse(raw);
+    if(obj.accounts) { ACCOUNTS = obj.accounts; saveAccounts(); }
+    if(obj.shop) { SHOP = obj.shop; saveShop(); }
+    if(obj.promos) { PROMOS = obj.promos; savePromos(); }
+    if(obj.bans) { BANS = obj.bans; saveBans(); }
+    alert('Import zakończony');
+    renderShop();
+    renderPromoList();
+    renderBanHistory();
+  }catch(e){ alert('Błędny JSON'); }
+});
+clearAllBtn.addEventListener('click', ()=>{
+  if(!confirm('Czy na pewno wyczyścić wszystkie lokalne dane?')) return;
+  localStorage.clear();
+  location.reload();
+});
+
+/* -----------------------
+   LOGIN / CREATE handlers
+   ----------------------- */
+btnCreate.addEventListener('click', ()=>{
+  const nick = inputNick.value.trim();
+  const pass = inputPass.value;
+  const rem = rememberMe.checked;
+  if(!nick || !pass) return alert('Nick i hasło wymagane');
+  if(createAccount(nick, pass)){
+    loginAccount(nick, pass, rem);
+    showGame();
+    renderHUD();
+    renderShop();
+    startAutoClick();
+  }
+});
+btnLogin.addEventListener('click', ()=>{
+  const nick = inputNick.value.trim();
+  const pass = inputPass.value;
+  const rem = rememberMe.checked;
+  if(loginAccount(nick, pass, rem)){
+    showGame();
+    renderHUD();
+    renderShop();
+    renderOwnedPets();
+    startAutoClick();
+    // try sync pending
+    tryFlushPending();
+  }
+});
+btnLogout.addEventListener('click', ()=>{
+  persistStateToAccount();
+  state = { nick:null };
+  current = null;
+  localStorage.removeItem(LS.CURRENT);
+  showStart();
+});
+
+/* -----------------------
+   LEADERBOARD (local/online)
+   - local: uses ACCOUNTS to build top100
+   - online: POST /submit-score and GET /leaderboard (if API_URL provided)
+   ----------------------- */
+async function buildLocalLeaderboard(mode='world'){
+  // mode: world / country / active
+  // active: players with lastActive within 5 minutes (300s)
+  const rows = Object.keys(ACCOUNTS).map(n => ({ player: n, prestige: ACCOUNTS[n].prestige || 0, score: ACCOUNTS[n].clicks || 0, country: ACCOUNTS[n].country || 'PL', lastActive: ACCOUNTS[n].lastActive || 0 }));
+  let list = [];
+  if(mode === 'active'){
+    const now = nowSecs();
+    list = rows.filter(r => (now - (r.lastActive||0)) < (5*60)); // 5 minutes
+    list.sort((a,b)=> (b.prestige - a.prestige) || (b.score - a.score));
+  } else if(mode === 'country'){
+    const country = state.country || 'PL';
+    list = rows.filter(r => r.country === country);
+    list.sort((a,b)=> (b.prestige - a.prestige) || (b.score - a.score));
+  } else {
+    list = rows.sort((a,b)=> (b.prestige - a.prestige) || (b.score - a.score));
+  }
+  return list.slice(0,100);
+}
+
+async function refreshLeaderboard(){
+  const mode = rankModeSelect.value;
+  if(API_URL){
+    // try fetching from API
+    try{
+      const res = await fetch(API_URL + '/leaderboard?mode=' + encodeURIComponent(mode) + (mode==='country' ? '&country='+encodeURIComponent(state.country):''));
+      if(res.ok){
+        const data = await res.json();
+        renderLeaderboard(data);
+        return;
+      }
+    }catch(e){}
+  }
+  // fallback local
+  const local = await buildLocalLeaderboard(mode);
+  renderLeaderboard(local);
+}
+btnRefreshLB.addEventListener('click', refreshLeaderboard);
+
+/* -----------------------
+   OFFLINE -> ONLINE sync
+   - queue submissions to PENDING and flush on online
+   ----------------------- */
+function queueScoreSubmission(){
+  const entry = { player: state.nick, prestige: state.prestige, score: state.clicks, mode:'world', country: state.country, ts: Date.now() };
+  PENDING.push(entry);
+  saveJSON(LS.PENDING, PENDING);
+}
+async function tryFlushPending(){
+  if(!API_URL) return;
+  if(!navigator.onLine) return;
+  PENDING = loadJSON(LS.PENDING, PENDING);
+  while(PENDING.length){
+    const p = PENDING.shift();
+    try{
+      await fetch(API_URL + '/submit-score', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(p) });
+    }catch(e){ // push back and stop
+      PENDING.unshift(p);
+      saveJSON(LS.PENDING, PENDING);
+      return;
+    }
+  }
+  saveJSON(LS.PENDING, PENDING);
+  // after flush, pull remote leaderboard
+  refreshLeaderboard();
+}
+
+/* Try sync promos & shop from server if available */
+async function trySyncFromServer(){
+  if(!API_URL) return;
+  if(!navigator.onLine) return;
+  try{
+    const r1 = await fetch(API_URL + '/offers'); if(r1.ok){ const offers = await r1.json(); SHOP = offers; saveShop(); }
+    const r2 = await fetch(API_URL + '/promos'); if(r2.ok){ const promos = await r2.json(); PROMOS = promos; savePromos(); }
+    refreshLeaderboard();
+    renderShop();
+    renderPromoList();
+  }catch(e){ /* ignore */ }
+}
+
+/* -----------------------
+   Periodic tasks
+   - update active timers for owned items/pets
+   - refresh leaderboard every 1s (as requested)
+   ----------------------- */
+setInterval(()=>{
+  // check expirations of owned items/pets
+  let changed=false;
+  (state.itemsOwned||[]).forEach(it=>{
+    if(it.activeBonus && it.expiresAt && Date.now() > it.expiresAt){
+      it.activeBonus=false; state.clickPower -= (it.clickBonus||0); state.autoClick -= (it.autoBonus||0); changed=true;
+    }
+  });
+  (state.pets||[]).forEach(p=>{
+    if(p.activeBonus && p.expiresAt && Date.now() > p.expiresAt){
+      p.activeBonus=false; state.clickPower -= (p.bonus||0); changed=true;
+    }
+  });
+  if(changed){ persistStateToAccount(); renderHUD(); renderOwnedPets(); }
+}, 1000);
+
+setInterval(()=>{ // leaderboard refresh each second (requested)
+  refreshLeaderboard();
+  // also update lastActive in ACCOUNTS
+  if(state.nick && ACCOUNTS[state.nick]){ ACCOUNTS[state.nick].lastActive = nowSecs(); saveAccounts(); }
+}, 1000);
+
+window.addEventListener('online', ()=>{
+  console.log('online -> trying to sync');
+  tryFlushPending();
+  trySyncFromServer();
+});
+window.addEventListener('offline', ()=> console.log('offline'));
+
+/* -----------------------
+   BOOT / initial UI state
+   ----------------------- */
+(function boot(){
+  ACCOUNTS = loadJSON(LS.ACCOUNTS, ACCOUNTS);
+  SHOP = loadJSON(LS.SHOP, SHOP);
+  PROMOS = loadJSON(LS.PROMOS, PROMOS);
+  BANS = loadJSON(LS.BANS, BANS);
+  PENDING = loadJSON(LS.PENDING, PENDING);
+  const cur = loadJSON(LS.CURRENT, null);
+  if(cur && cur.nick && ACCOUNTS[cur.nick] && cur.remember){
+    // auto-login
+    loginAccount(cur.nick, ACCOUNTS[cur.nick].password, true);
+    showGame();
+    renderHUD();
+    renderShop();
+    renderOwnedPets();
+    startAutoClick();
+    tryFlushPending();
+    trySyncFromServer();
+  } else {
+    showStart();
+  }
+  renderPromoList();
+  renderBanHistory();
+  refreshLeaderboard();
+})();
+
+</script>
+</body>
+</html>
